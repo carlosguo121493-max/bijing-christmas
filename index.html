@@ -1400,8 +1400,11 @@
       state.introT+=dt;
       state.build=clamp((state.introT-.08)/1.55,0,1);
       if(state.morph<1) state.morph=Math.min(1,state.morph+dt*.9);
-      if(state.spin) state.rotY += state.autoSpin + state.dragRot;
-      state.dragRot *= .92;
+      // 自动旋转与拖拽/手势旋转解耦：关掉自动旋转后，手动拖拽和“食指”手势仍可转动
+      const step=Math.min(dt*60,2);
+      if(state.spin) state.rotY += state.autoSpin*step;
+      state.rotY += state.dragRot*step;
+      state.dragRot *= Math.pow(.92,step);
       if(state.introT>1.35 && !state.heroReady){
         state.heroReady=true; $('#hero').classList.add('show');
         firework(W*.28,H*.3); firework(W*.72,H*.28);
@@ -1567,8 +1570,11 @@
       setTimeout(()=>{showLetter(d.gift);treeGiftBusy=false;},560);
     }catch(err){ toast(err.message||'网络开小差了，再点一次试试');treeGiftBusy=false; }
   }
+  // 拖拽旋转：用指针坐标差值自行计算位移，兼容鼠标 / 触摸（iOS 触摸的 movementX 可能为 0）
+  let dragLastX=0, dragLastY=0;
   canvas.addEventListener('pointerdown',e=>{
     state.pointer.x=e.clientX; state.pointer.y=e.clientY; state.pointer.active=true;
+    dragLastX=e.clientX; dragLastY=e.clientY;
     if(!uiOverlayOpen()){
       const st=hitSkyStar(e.clientX,e.clientY);
       if(st){ state.pointer.down=false; const p=skyStarPos(st); firework(p.x,p.y-6); openBliss(); return; }
@@ -1576,15 +1582,23 @@
     const hit=hitTreeGift(e.clientX,e.clientY);
     if(hit){ state.pointer.down=false; pickTreeGift(hit); return; }
     state.pointer.down=true;
-    canvas.setPointerCapture?.(e.pointerId);
+    try{ canvas.setPointerCapture?.(e.pointerId); }catch(_){}
     firework(e.clientX,e.clientY); Music.ping();
   });
   canvas.addEventListener('pointermove',e=>{
-    if(state.pointer.down) state.dragRot += (e.movementX||0)*.0009;
+    if(state.pointer.down){
+      const dx=e.clientX-dragLastX, dy=e.clientY-dragLastY;
+      dragLastX=e.clientX; dragLastY=e.clientY;
+      if(dx) state.dragRot += dx*.0009;
+      if(dy) state.rotX=clamp(state.rotX+dy*.0006,-.45,.35);
+    }
     state.pointer.x=e.clientX; state.pointer.y=e.clientY; state.pointer.active=true;
     canvas.style.cursor=(hitSkyStar(e.clientX,e.clientY)||hitTreeGift(e.clientX,e.clientY))?'pointer':'grab';
   });
-  addEventListener('pointerup',()=>state.pointer.down=false);
+  const endDrag=()=>{ state.pointer.down=false; };
+  addEventListener('pointerup',endDrag);
+  addEventListener('pointercancel',endDrag);
+  addEventListener('blur',endDrag);
   canvas.addEventListener('wheel',e=>{ e.preventDefault(); state.rotX=clamp(state.rotX+e.deltaY*.0004,-.45,.35); },{passive:false});
 
   $('#shapes').addEventListener('click',e=>{ const b=e.target.closest('.shape'); if(b) setShape(b.dataset.shape); });
