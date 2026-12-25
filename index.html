@@ -138,16 +138,21 @@
   @keyframes hintFloat{0%,100%{transform:translate(-50%,0)}50%{transform:translate(-50%,-5px)}}
   @keyframes hintTwinkle{0%,100%{opacity:.35}50%{opacity:1}}
 
-  /* 摄像头小窗 */
-  .cam-panel{position:absolute;left:32px;bottom:28px;width:184px;border-radius:14px;overflow:hidden;
-    pointer-events:auto;opacity:0;transform:translateY(12px);transition:all .35s ease}
+  /* 摄像头小窗（固定外框尺寸，状态文字变长不撑开） */
+  .cam-panel{position:absolute;left:32px;bottom:28px;width:184px;height:222px;display:flex;flex-direction:column;
+    border-radius:14px;overflow:hidden;pointer-events:auto;opacity:0;transform:translateY(12px);
+    transition:opacity .35s ease,transform .35s ease}
   .cam-panel.show{opacity:1;transform:none}
-  .cam-head{display:flex;justify-content:space-between;padding:7px 10px;font-size:9px;letter-spacing:.16em;
-    color:var(--gold);border-bottom:1px solid rgba(232,201,138,.18)}
-  .cam-head b{font-weight:500;color:var(--text)}
-  .cam-stage{position:relative;width:100%;aspect-ratio:4/3;background:#05100d}
+  .cam-head{flex:0 0 27px;display:flex;align-items:center;justify-content:space-between;gap:8px;height:27px;padding:0 10px;
+    font-size:9px;line-height:1;letter-spacing:.16em;color:var(--gold);border-bottom:1px solid rgba(232,201,138,.18);
+    white-space:nowrap;overflow:hidden}
+  .cam-head span{flex:none}
+  .cam-head b{flex:1 1 auto;min-width:0;text-align:right;font-weight:500;color:var(--text);letter-spacing:.04em;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .cam-stage{position:relative;flex:1 1 auto;min-height:0;width:100%;background:#05100d;overflow:hidden}
   #cam-video,#cam-overlay{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
-  .cam-tips{display:grid;grid-template-columns:repeat(2,max-content);justify-content:center;gap:2px 10px;padding:7px 8px 8px;
+  .cam-tips{flex:0 0 55px;display:grid;grid-template-columns:repeat(2,max-content);justify-content:center;
+    align-content:center;gap:2px 10px;padding:7px 8px 8px;
     font-size:8px;line-height:1.45;letter-spacing:.02em;text-align:center;
     color:rgba(243,231,206,.68);border-top:1px solid rgba(232,201,138,.14);background:rgba(5,18,13,.35)}
 
@@ -217,7 +222,7 @@
   @media(max-width:900px){
     .dock{flex-wrap:nowrap;gap:8px;padding:6px 10px}
     .vline{display:none}.status{display:none}
-    .cam-panel{left:14px;top:104px;bottom:auto;width:142px}
+    .cam-panel{left:14px;top:104px;bottom:auto;width:142px;height:190px}
     .top{top:26px;left:26px;right:26px}
     .hero{top:11%}
   }
@@ -1954,6 +1959,7 @@
     const MAP={Open_Palm:'open', Closed_Fist:'fist', Victory:'peace', Pointing_Up:'point', Thumb_Up:'thumbs'};
     let lastAct={};
     const ready=(k,ms=1100)=>{ const n=performance.now(); if(n-(lastAct[k]||0)>ms){lastAct[k]=n;return true;} return false; };
+    const setTxt=(el,t)=>{ if(el.textContent!==t) el.textContent=t; };
     // 小指手势：预置类别里没有，用 21 个手部关键点判定“其余三指握起、只伸小指”
     let pinkyHold=0, pinkyLock=false, pinkyFirst=0, pinkySeen=0;
     const d3=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,(a.z||0)-(b.z||0));
@@ -1977,8 +1983,8 @@
       const pinky=all.some(h=>h.gesture==='pinky');
       const g=pinky?'pinky':all[0].gesture;
       state.gesture=pinky?'pinky':(all.length>1?'double':g);
-      $('#st-gesture').textContent=GESTURE_NAMES[state.gesture]||'未识别';
-      $('#cam-state').textContent=GESTURE_NAMES[state.gesture]||'追踪中';
+      setTxt($('#st-gesture'), GESTURE_NAMES[state.gesture]||'未识别');
+      setTxt($('#cam-state'), GESTURE_NAMES[state.gesture]||'追踪中');
       state.hands=all.slice(0,2).map(h=>({x:(1-h.lm[9].x)*W,y:h.lm[9].y*H}));
       if(state.gesture==='double' && ready('double',1200)){ setPal(state.pal+1); firework(W*.35,H*.32); firework(W*.65,H*.32); }
       else if(g==='pinky'){ /* 小确幸弹窗已在检测循环中按边沿触发 */ }
@@ -2072,11 +2078,11 @@
           }
           if(all.length){
             if(all[0].gesture==='none' && all.length===1){ state.gesture='none'; state.hands=all.map(h=>({x:(1-h.lm[9].x)*W,y:h.lm[9].y*H}));
-              $('#st-gesture').textContent='等待手势'; $('#cam-state').textContent='已看到手 · 做手势'; }
+              setTxt($('#st-gesture'),'等待手势'); setTxt($('#cam-state'),'已看到手'); }
             else handle(all);
           }else{
             state.gesture='none'; state.hands=[];
-            $('#st-gesture').textContent='等待手势'; $('#cam-state').textContent='寻找手掌…';
+            setTxt($('#st-gesture'),'等待手势'); setTxt($('#cam-state'),'寻找手掌…');
           }
           drawHands(all);
         }catch(e){}
