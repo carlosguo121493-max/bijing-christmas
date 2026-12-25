@@ -289,9 +289,24 @@
   .gd-note .msg{grid-column:1/-1;font-family:var(--hand);font-size:18px;line-height:1.6;
     color:var(--pen,#2b3d5a);word-break:break-word;min-height:1.6em}
   .gd-note .msg.empty{color:#b4a184;font-style:italic}
-  .gd-note .like{grid-column:1/-1;justify-self:end;font-size:10px;color:#9b7b48;border:0;background:none;cursor:pointer;
-    display:flex;align-items:center;gap:4px;opacity:.74;transition:opacity .2s,transform .2s;padding:0}
-  .gd-note .like:hover{opacity:1;transform:scale(1.1)}.gd-note .like.liked{color:#b5333f;opacity:1}
+  .gd-note .like{grid-column:1/-1;justify-self:end;display:inline-flex;align-items:center;gap:5px;
+    padding:4px 11px 4px 9px;border-radius:99px;border:1px solid rgba(168,136,88,.6);
+    background:rgba(255,250,239,.92);color:#8a6638;font-family:var(--serif);font-size:11px;line-height:1.2;
+    letter-spacing:.06em;cursor:pointer;box-shadow:0 1px 4px rgba(80,56,28,.08);
+    transition:color .2s,border-color .2s,background .2s,transform .2s,box-shadow .2s}
+  .gd-note .like .ic{font-size:12px;line-height:1;color:#b98c47;transition:color .2s,transform .3s}
+  .gd-note .like .lb{font-weight:600}
+  .gd-note .like b{font-family:var(--serif);font-size:11.5px;font-weight:600;color:#a27c42;min-width:6px;text-align:center;transition:color .2s}
+  .gd-note .like:hover{color:#b5333f;border-color:rgba(181,51,63,.65);background:#fff7f4;transform:translateY(-1px);
+    box-shadow:0 4px 12px rgba(181,51,63,.16)}
+  .gd-note .like:hover .ic,.gd-note .like:hover b{color:#b5333f}
+  .gd-note .like:hover .ic{transform:rotate(-18deg) scale(1.1)}
+  .gd-note .like:active{transform:scale(.95)}
+  .gd-note .like.liked{color:#b5333f;border-color:rgba(181,51,63,.7);background:#fff1ee;
+    box-shadow:0 2px 8px rgba(181,51,63,.14)}
+  .gd-note .like.liked .ic,.gd-note .like.liked b{color:#b5333f}
+  .gd-note .like.liked{animation:likePop .38s ease}
+  @keyframes likePop{0%{transform:scale(1)}40%{transform:scale(1.14)}100%{transform:scale(1)}}
   .gd-foot{position:relative;padding-top:13px;border-top:1px solid rgba(140,110,70,.28);display:flex;flex-direction:column;gap:9px}
   .gd-foot .row{display:flex;align-items:center;justify-content:space-between;gap:10px}
   .gd-foot .hint{font-family:var(--serif);font-size:11.5px;color:#9b7b48;font-style:italic}
@@ -1692,16 +1707,18 @@
   function fmtDate(ts){const d=new Date(ts*1000);return `${d.getMonth()+1}月${d.getDate()}日 ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;}
   function renderNotes(){
     const box=$('#notes'); $('#sign-count').textContent=messages.length;
+    const likedIds=getLikedIds();
     box.innerHTML=messages.map((m,i)=>{
       const tilt=((i*7)%5-2)*.35;
       const nm=String(m.name||'').trim()||'匿名同学';
       const msg=String(m.message||'').trim();
+      const liked=likedIds.includes(m.id);
       return `<div class="gd-note" style="--tilt:${tilt}deg;--pen:${PENS[m.pen]||PENS.ink}" data-id="${m.id}">
         <div class="gd-top"><span class="sticker">${STICKERS[m.sticker]||STICKERS.snow}</span>
           <span class="name">${esc(nm)}</span><span class="date">${fmtDate(m.ts||Math.floor(Date.now()/1000))}</span></div>
         <div class="msg${msg?'':' empty'}">${esc(msg||'只签了名，没留下文字')}</div>
         <div class="gd-note-foot"><span class="reply">✒️ 回一张小贺卡</span>
-          <button class="like" data-like="${m.id}">❄ <span>${m.likes||0}</span></button></div>
+          <button class="like${liked?' liked':''}" data-like="${m.id}" title="${liked?'已给这条留言点过赞':'给这条留言点个赞'}" aria-label="点赞"><span class="ic">❄</span><span class="lb">${liked?'已赞':'点赞'}</span><b>${m.likes||0}</b></button></div>
       </div>`;
     }).join('');
     box.scrollTop=box.scrollHeight;
@@ -1718,11 +1735,18 @@
   }
   $('#btn-guest').addEventListener('click',()=>{hideToast();$('#guest-drawer').classList.add('show');});
   $('#btn-guest-close').addEventListener('click',()=>$('#guest-drawer').classList.remove('show'));
+  const getLikedIds=()=>{ try{ const v=JSON.parse(localStorage.getItem('noel-liked')||'[]'); return Array.isArray(v)?v:[]; }catch(_){ return []; } };
+  const saveLikedIds=(ids)=>{ try{ localStorage.setItem('noel-liked',JSON.stringify(ids)); }catch(_){} };
   $('#notes').addEventListener('click',async e=>{
     const b=e.target.closest('[data-like]');
     if(b){
       const id=Number(b.dataset.like), m=messages.find(x=>x.id===id); if(!m)return;
-      m.likes=(m.likes||0)+1; b.querySelector('span').textContent=m.likes; b.classList.add('liked');
+      const likedIds=getLikedIds();
+      if(likedIds.includes(id)){ toast('已经给这条留言点过赞啦 ✦'); return; }
+      likedIds.push(id); saveLikedIds(likedIds);
+      m.likes=(m.likes||0)+1;
+      b.querySelector('.lb').textContent='已赞'; b.querySelector('b').textContent=m.likes;
+      b.title='已给这条留言点过赞'; b.classList.add('liked');
       if(backend){ try{await fetch(`/api/messages/${id}/like`,{method:'POST'});}catch(_){} }
       else localStorage.setItem('noel-notes',JSON.stringify(messages));
       return;
